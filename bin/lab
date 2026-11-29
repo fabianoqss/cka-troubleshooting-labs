@@ -80,7 +80,7 @@ main() {
       echo
       cat "$dir/TASK.md"
       echo
-      echo "When you are done, run: lab check $id"
+      echo "When you are done, run: bin/lab check $id"
       ;;
     check) require_kubectl; run_scenario_script "$dir" check.sh ;;
     reset) require_kubectl; reset_scenario "$id"; echo "Scenario $id removed." ;;
