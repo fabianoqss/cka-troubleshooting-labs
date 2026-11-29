@@ -3,7 +3,7 @@ set -euo pipefail
 
 LAB_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 readonly LAB_ROOT
-readonly SCENARIO_LABEL="cka-lab/scenario"
+readonly LABEL_KEY="cka-lab/scenario"
 readonly CLUSTER_SCOPED_KINDS="clusterrole,clusterrolebinding,persistentvolume,storageclass,priorityclass,ingressclass"
 
 usage() {
@@ -47,13 +47,13 @@ list_scenarios() {
 
 reset_scenario() {
   local id="$1"
-  kubectl delete namespace -l "$SCENARIO_LABEL=$id" --ignore-not-found --wait=true >/dev/null
-  kubectl delete "$CLUSTER_SCOPED_KINDS" -l "$SCENARIO_LABEL=$id" --ignore-not-found >/dev/null
+  kubectl delete namespace -l "$LABEL_KEY=$id" --ignore-not-found --wait=true >/dev/null
+  kubectl delete "$CLUSTER_SCOPED_KINDS" -l "$LABEL_KEY=$id" --ignore-not-found >/dev/null
 }
 
 run_scenario_script() {
   local dir="$1" script="$2"
-  SCENARIO_ID="${dir##*/}" SCENARIO_LABEL="$SCENARIO_LABEL" LAB_ROOT="$LAB_ROOT" bash "$dir/$script"
+  env SCENARIO_ID="${dir##*/}" SCENARIO_LABEL="$LABEL_KEY" LAB_ROOT="$LAB_ROOT" bash "$dir/$script"
 }
 
 main() {

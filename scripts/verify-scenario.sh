@@ -28,7 +28,7 @@ if "$LAB" check "$id"; then
 fi
 
 step "apply reference solution"
-SCENARIO_ID="$id" SCENARIO_LABEL="cka-lab/scenario" LAB_ROOT="$LAB_ROOT" bash "$dir/solve.sh"
+env SCENARIO_ID="$id" SCENARIO_LABEL="cka-lab/scenario" LAB_ROOT="$LAB_ROOT" bash "$dir/solve.sh"
 
 step "check must pass after the fix"
 "$LAB" check "$id"

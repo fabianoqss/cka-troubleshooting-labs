@@ -11,7 +11,7 @@ the reference solution is applied, and the grader must pass.
 
 - A disposable practice cluster you can break (kind, minikube, k3s or kubeadm), **never production**
 - `kubectl` pointing at that cluster
-- `bash` 4+
+- `bash` 4+ and GNU coreutils (Linux, or `brew install coreutils` on macOS)
 
 Scenarios are tested on Kubernetes v1.37 (kind, 1 control plane + 2 workers).
 
