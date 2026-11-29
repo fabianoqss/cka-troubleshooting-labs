@@ -1,0 +1,62 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: ShellCheck
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Run shellcheck
+        run: |
+          find bin lib scripts scenarios -type f \( -name '*.sh' -o -path 'bin/*' \) -print0 \
+            | xargs -0 shellcheck --external-sources --source-path=SCRIPTDIR
+
+  discover:
+    name: Discover scenarios
+    runs-on: ubuntu-latest
+    outputs:
+      scenarios: ${{ steps.list.outputs.scenarios }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - id: list
+        run: |
+          echo "scenarios=$(find scenarios -mindepth 2 -maxdepth 2 -type d -printf '%f\n' | sort | jq -R . | jq -sc .)" >> "$GITHUB_OUTPUT"
+
+  verify:
+    name: Verify ${{ matrix.scenario }}
+    needs: [lint, discover]
+    if: needs.discover.outputs.scenarios != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: ${{ fromJSON(needs.discover.outputs.scenarios) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: helm/kind-action@ea822c7bf1874f08e5a491df991c228edffc3376
+        with:
+          version: v0.33.0
+          cluster_name: cka-lab
+          config: .github/kind-cluster.yaml
+          wait: 120s
+      - name: Break, check, fix, check, reset
+        run: scripts/verify-scenario.sh "${{ matrix.scenario }}"

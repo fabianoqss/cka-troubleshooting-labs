@@ -1,0 +1,90 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+LAB_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+readonly LAB_ROOT
+readonly SCENARIO_LABEL="cka-lab/scenario"
+readonly CLUSTER_SCOPED_KINDS="clusterrole,clusterrolebinding,persistentvolume,storageclass,priorityclass,ingressclass"
+
+usage() {
+  cat <<EOF
+Usage: lab <command> [scenario]
+
+Commands:
+  list              List available scenarios
+  start <scenario>  Reset, break the cluster and print the task
+  task <scenario>   Print the task again
+  check <scenario>  Grade your fix
+  reset <scenario>  Remove everything the scenario created
+
+<scenario> is a scenario id or a unique prefix of it, e.g. l1-01.
+EOF
+}
+
+require_kubectl() {
+  command -v kubectl >/dev/null 2>&1 || { echo "kubectl not found in PATH" >&2; exit 1; }
+  kubectl cluster-info >/dev/null 2>&1 || { echo "Cannot reach the cluster. Check 'kubectl config current-context'." >&2; exit 1; }
+}
+
+resolve_scenario() {
+  local prefix="$1"
+  local -a matches
+  mapfile -t matches < <(find "$LAB_ROOT/scenarios" -mindepth 2 -maxdepth 2 -type d -name "${prefix}*" | sort)
+  case "${#matches[@]}" in
+    0) echo "No scenario matches '$prefix'. Run 'lab list'." >&2; exit 1 ;;
+    1) printf '%s\n' "${matches[0]}" ;;
+    *) echo "Ambiguous scenario '$prefix': $(printf '%s ' "${matches[@]##*/}")" >&2; exit 1 ;;
+  esac
+}
+
+list_scenarios() {
+  local dir title
+  while IFS= read -r dir; do
+    title="$(head -n 1 "$dir/TASK.md" | sed 's/^# *//')"
+    printf '%-32s %s\n' "${dir##*/}" "$title"
+  done < <(find "$LAB_ROOT/scenarios" -mindepth 2 -maxdepth 2 -type d | sort)
+}
+
+reset_scenario() {
+  local id="$1"
+  kubectl delete namespace -l "$SCENARIO_LABEL=$id" --ignore-not-found --wait=true >/dev/null
+  kubectl delete "$CLUSTER_SCOPED_KINDS" -l "$SCENARIO_LABEL=$id" --ignore-not-found >/dev/null
+}
+
+run_scenario_script() {
+  local dir="$1" script="$2"
+  SCENARIO_ID="${dir##*/}" SCENARIO_LABEL="$SCENARIO_LABEL" LAB_ROOT="$LAB_ROOT" bash "$dir/$script"
+}
+
+main() {
+  local command="${1:-}"
+  case "$command" in
+    list) list_scenarios; return ;;
+    start|task|check|reset) ;;
+    -h|--help|help|"") usage; return ;;
+    *) usage >&2; exit 1 ;;
+  esac
+
+  [[ $# -eq 2 ]] || { usage >&2; exit 1; }
+  local dir id
+  dir="$(resolve_scenario "$2")"
+  id="${dir##*/}"
+
+  case "$command" in
+    task) cat "$dir/TASK.md" ;;
+    start)
+      require_kubectl
+      echo "Preparing $id ..."
+      reset_scenario "$id"
+      run_scenario_script "$dir" setup.sh >/dev/null
+      echo
+      cat "$dir/TASK.md"
+      echo
+      echo "When you are done, run: lab check $id"
+      ;;
+    check) require_kubectl; run_scenario_script "$dir" check.sh ;;
+    reset) require_kubectl; reset_scenario "$id"; echo "Scenario $id removed." ;;
+  esac
+}
+
+main "$@"
