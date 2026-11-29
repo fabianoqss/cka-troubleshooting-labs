@@ -12,6 +12,7 @@ service_exposes_tcp_80() {
 
 endpoints_are_storefront_pods() {
   local selector endpoint_ips pod_ips
+  # shellcheck disable=SC2016
   selector="$(kubectl -n shop get deployment storefront -o go-template='{{range $k, $v := .spec.selector.matchLabels}}{{$k}}={{$v}},{{end}}')"
   endpoint_ips="$(kubectl -n shop get endpointslices -l kubernetes.io/service-name=storefront -o go-template="$READY_ENDPOINT_IPS" | sort -u)"
   pod_ips="$(kubectl -n shop get pods -l "${selector%,}" -o jsonpath='{range .items[*]}{.status.podIP}{"\n"}{end}' | sort -u)"
